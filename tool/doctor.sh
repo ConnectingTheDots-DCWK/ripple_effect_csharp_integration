@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# `mise run doctor`: this machine against what the repository says it needs,
-# and the command that fixes each thing it lacks.
+# `mise run doctor`: this machine against what the repository needs and
+# mise.toml does not pin, and the command that fixes each thing it lacks.
+# `ctd-doctor` checks the rest: every mise.toml pin at its version, the git
+# hooks installed, the Claude settings.
 #
-# It reads the pins rather than knowing them — mise.toml through
-# scripts/mise_pin.sh, and the files that keep their own — and holds a machine
-# to two tiers. **Required** is what working on this repository at all needs:
+# It reads the pins that live outside mise.toml (global.json) rather than
+# knowing them, and holds a machine to two tiers. **Required** is what working on this repository at all needs:
 # a commit runs the hooks, a push runs the suite. A miss there fails. The rest
 # belongs to one group (a platform, a maintainer's task) and only warns.
 #
@@ -54,29 +55,11 @@ tool() {
   fi
 }
 
-# pin <required> <mise.toml key> <command> [version flag]
-pin() {
-  local required=$1 key=$2 command=$3 flag=${4:---version} wanted found
-  wanted=$(bash scripts/mise_pin.sh "$key")
-  found=$(have "$command" && version_of "$command" "$flag")
-  if [ "$found" = "$wanted" ]; then
-    row 1 "$required" "$command" "$wanted" 'mise install'
-  else
-    row 0 "$required" "$command" "${found:-missing}, wants $wanted" 'mise install'
-  fi
-}
-
 # check <required> <name> <fix> <test...>
 check() {
   local required=$1 name=$2 fix=$3
   shift 3
   if "$@" > /dev/null 2>&1; then row 1 "$required" "$name" '' "$fix"; else row 0 "$required" "$name" '' "$fix"; fi
-}
-
-hooks_installed() {
-  local dir
-  dir=$(git rev-parse --git-path hooks) || return 1
-  grep -q pre-commit "$dir/pre-commit" 2> /dev/null && grep -q pre-commit "$dir/pre-push" 2> /dev/null
 }
 
 report() {
@@ -96,7 +79,7 @@ case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) windows=1 ;; esac
 
 # --- This repository ----------------------------------------------------------
 
-# A user-local SDK comes first, as tool/pre_push.sh puts it: a distribution's
+# A user-local SDK comes first, as tool/hook.sh puts it: a distribution's
 # `dotnet` on the system PATH can be a host with no SDK at all.
 if [ -x "$HOME/.dotnet/dotnet" ]; then
   PATH="$HOME/.dotnet:$PATH"
@@ -113,14 +96,10 @@ row "$([ -n "$sdk" ] && echo 1 || echo 0)" 1 '.NET SDK' "${sdk:-none} (global.js
   './dotnet-install.sh --jsonfile global.json   (https://dot.net/v1/dotnet-install.sh)'
 check 1 '.NET 8 runtime' './dotnet-install.sh --runtime dotnet --channel 8.0' \
   bash -c 'dotnet --list-runtimes | grep -q "Microsoft.NETCore.App 8\.0\."'
-pin 1 aqua:jqlang/jq jq
-pin 1 aqua:trufflesecurity/trufflehog trufflehog
+# mise.toml pins pre-commit for unix only: on Windows it is pip's.
 if [ "$windows" = 1 ]; then
   tool 1 pre-commit 'pip install pre-commit' pre-commit --version
-else
-  pin 1 aqua:pre-commit/pre-commit pre-commit
 fi
-check 1 'hooks installed' 'pre-commit install --hook-type pre-commit --hook-type pre-push' hooks_installed
 
 section 'pinning an engine (tool/pin-engine.sh)'
 tool 0 curl 'your package manager: curl' curl --version
@@ -130,7 +109,6 @@ row "$([ "${openssl_major:-0}" -ge 3 ] && echo 1 || echo 0)" 0 'OpenSSL 3' "${op
 
 section 'regenerating the interop (tool/generate.sh)'
 tool 0 clang 'your package manager: clang' clang --version
-pin 0 python python3
 
 section android
 check 0 'the android workload' 'dotnet workload install android' \
