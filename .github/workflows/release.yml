@@ -50,7 +50,7 @@ jobs:
           [ -s notes.md ] || { echo "::error::CHANGELOG.md has no ## $version section"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: The pin is a signed release
-        run: bash scripts/pin-engine.sh --verify
+        run: bash tool/pin-engine.sh --verify
       - uses: actions/upload-artifact@v7
         with:
           name: notes
@@ -103,12 +103,12 @@ jobs:
           dotnet pack src/RippleFx.Engine -c Release -o out/packages
           dotnet run --project tool/Engine -c Release -- fetch --rid linux-x64 --conformance
       - name: A console, from a local feed
-        run: bash scripts/check-packages.sh out/packages out/engine/conformance/fixtures/the-choir/bundle
+        run: bash tool/check-packages.sh out/packages out/engine/conformance/fixtures/the-choir/bundle
       - name: An Android app, from a local feed
         run: |
           dotnet workload install android
-          bash scripts/check-android.sh out/packages python
-          bash scripts/check-android.sh out/packages no-python
+          bash tool/check-android.sh out/packages python
+          bash tool/check-android.sh out/packages no-python
       # Handed to `release` in this same run; a week is for reading a failed
       # one. The organisation's Actions storage is shared and small (see
       # check.yml).

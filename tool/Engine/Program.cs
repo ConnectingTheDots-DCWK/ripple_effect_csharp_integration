@@ -15,7 +15,7 @@
 //
 // engine.json is the trust anchor here. Nothing in .NET checks an Ed25519
 // signature without a dependency, so the manifest's is checked when the pin
-// is written (scripts/pin-engine.sh) and in CI, and a configure trusts the
+// is written (tool/pin-engine.sh) and in CI, and a configure trusts the
 // committed digests and refuses anything else.
 
 using System;

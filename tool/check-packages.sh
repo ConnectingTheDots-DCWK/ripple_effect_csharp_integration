@@ -7,7 +7,7 @@
 # references both must fail to build, saying why. The release path is
 # otherwise only exercised at release time.
 #
-#   scripts/check-packages.sh <folder of .nupkg> <bundle folder>
+#   tool/check-packages.sh <folder of .nupkg> <bundle folder>
 set -euo pipefail
 
 feed="$(cd "$1" && pwd)"

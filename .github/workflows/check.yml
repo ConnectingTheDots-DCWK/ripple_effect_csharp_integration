@@ -66,7 +66,7 @@ jobs:
           fi
       - name: The pin is a signed release
         if: steps.pin.outputs.pinned == 'true'
-        run: bash scripts/pin-engine.sh --verify
+        run: bash tool/pin-engine.sh --verify
       - uses: actions/setup-dotnet@v6
         if: steps.pin.outputs.pinned == 'true'
         with:
@@ -79,9 +79,9 @@ jobs:
       - name: The interop is the header's
         if: steps.pin.outputs.pinned == 'true'
         run: |
-          bash scripts/generate.sh
+          bash tool/generate.sh
           git diff --exit-code -- src/RippleFx.Engine/Interop tests/RippleFx.Engine.Tests/layout.json \
-            || { echo "::error::Native.g.cs or layout.json is not what scripts/generate.sh makes of the pinned header"; exit 1; }
+            || { echo "::error::Native.g.cs or layout.json is not what tool/generate.sh makes of the pinned header"; exit 1; }
 
   test:
     needs: pin
@@ -142,13 +142,13 @@ jobs:
           dotnet pack src/RippleFx.Engine -c Release -o out/packages
           dotnet run --project tool/Engine -c Release -- fetch --rid linux-x64 --conformance
       - name: A console, from a local feed
-        run: bash scripts/check-packages.sh out/packages out/engine/conformance/fixtures/the-choir/bundle
+        run: bash tool/check-packages.sh out/packages out/engine/conformance/fixtures/the-choir/bundle
       # The runner image has an Android SDK and a JDK; the workload is .NET's.
       - name: An Android app, from a local feed
         run: |
           dotnet workload install android
-          bash scripts/check-android.sh out/packages python
-          bash scripts/check-android.sh out/packages no-python
+          bash tool/check-android.sh out/packages python
+          bash tool/check-android.sh out/packages no-python
       # For looking at what a run packed, and nothing downloads it. Three
       # days, not the default ninety: at 45 MB a run, a fortnight of pushes
       # filled the organisation's Actions storage and stopped every upload
@@ -174,7 +174,7 @@ jobs:
       # hosted runner is often a release behind. When it is, this leg skips
       # with a notice rather than fails — the same shape as the pin job when no
       # release is pinned — and runs the moment a runner ships the Xcode. The
-      # engine wiring is proved locally by scripts/check-ios.sh meanwhile.
+      # engine wiring is proved locally by tool/check-ios.sh meanwhile.
       - id: xcode
         name: Xcode is new enough for the iOS workload
         run: |
@@ -183,7 +183,7 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Xcode $major on this runner; the .NET 10 iOS workload needs 27. Skipping the iOS build until a hosted runner ships it; scripts/check-ios.sh covers it locally."
+            echo "::notice::Xcode $major on this runner; the .NET 10 iOS workload needs 27. Skipping the iOS build until a hosted runner ships it; tool/check-ios.sh covers it locally."
           fi
       - uses: actions/setup-dotnet@v6
         if: steps.xcode.outputs.ready == 'true'
@@ -213,4 +213,4 @@ jobs:
           dotnet run --project tool/Engine -c Release -- fetch --rid osx-arm64 --conformance
       - name: An iOS app, device and simulator, from a local feed
         if: steps.xcode.outputs.ready == 'true'
-        run: bash scripts/check-ios.sh out/packages out/engine/conformance/fixtures/the-choir/bundle "${{ matrix.variant }}"
+        run: bash tool/check-ios.sh out/packages out/engine/conformance/fixtures/the-choir/bundle "${{ matrix.variant }}"

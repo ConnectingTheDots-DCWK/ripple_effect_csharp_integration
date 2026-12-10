@@ -122,13 +122,13 @@ else
 fi
 check 1 'hooks installed' 'pre-commit install --hook-type pre-commit --hook-type pre-push' hooks_installed
 
-section 'pinning an engine (scripts/pin-engine.sh)'
+section 'pinning an engine (tool/pin-engine.sh)'
 tool 0 curl 'your package manager: curl' curl --version
 tool 0 xxd 'your package manager: xxd (vim-common)' xxd --version
 openssl_major=$(have openssl && version_of openssl version | cut -d. -f1)
 row "$([ "${openssl_major:-0}" -ge 3 ] && echo 1 || echo 0)" 0 'OpenSSL 3' "${openssl_major:+$(version_of openssl version)}" 'your package manager: openssl 3'
 
-section 'regenerating the interop (scripts/generate.sh)'
+section 'regenerating the interop (tool/generate.sh)'
 tool 0 clang 'your package manager: clang' clang --version
 pin 0 python python3
 

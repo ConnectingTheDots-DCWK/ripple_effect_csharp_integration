@@ -23,14 +23,14 @@ lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "w
 # (security.yml) runs in CI: its default, so the two move together.
 "aqua:trufflesecurity/trufflehog" = "3.100.1"
 # A zipapp, so it needs an interpreter; mise's prebuilt one, which
-# scripts/generate.sh's python3 is too. Not published for Windows as a
+# tool/generate.sh's python3 is too. Not published for Windows as a
 # binary; there it is `pip install pre-commit`.
 python = "3.13.16"
 "aqua:pre-commit/pre-commit" = { version = "4.7.0", os = ["unix"] }
 
-# scripts/pin-engine.sh and the hooks read engine.json with it.
+# tool/pin-engine.sh and the hooks read engine.json with it.
 "aqua:jqlang/jq" = "1.8.2"
 
 [tasks.doctor]
 description = "Check this machine has every tool the repository pins, and say how to fix what it lacks."
-run = "bash scripts/doctor.sh"
+run = "bash tool/doctor.sh"
