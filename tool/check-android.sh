@@ -6,7 +6,7 @@
 # on an emulator — so what this proves is NuGet's runtimes/android-*/native/
 # path reaching the APK, the one step that is .NET's and not the engine's.
 #
-#   scripts/check-android.sh <folder of .nupkg> [python|no-python]
+#   tool/check-android.sh <folder of .nupkg> [python|no-python]
 #
 # Needs the .NET android workload, an Android SDK (ANDROID_HOME) and a JDK.
 set -euo pipefail

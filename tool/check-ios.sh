@@ -11,7 +11,7 @@
 # check-android.sh runs nothing on a phone); the simulator build is played
 # through to the end of a fixture when a simulator can be booted.
 #
-#   scripts/check-ios.sh <folder of .nupkg> <bundle folder> [python|no-python]
+#   tool/check-ios.sh <folder of .nupkg> <bundle folder> [python|no-python]
 #
 # Needs the .NET ios workload, Xcode and its simulators.
 set -euo pipefail
