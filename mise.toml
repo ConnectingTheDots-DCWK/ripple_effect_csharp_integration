@@ -1,8 +1,8 @@
 # The tools this repository needs at a version, and the one place each
-# version is written. `mise install` puts them on a machine; `mise run doctor`
-# checks a machine against this file and the pins that live elsewhere; a
-# workflow that needs one of these versions reads it through
-# scripts/mise_pin.sh, never spelling it.
+# version is written. `mise install` puts them on a machine; `ctd-doctor`
+# checks a machine against this file, and `mise run doctor` against the pins
+# that live elsewhere; a workflow that needs one of these versions reads it
+# with `ctd-mise-pin`, never spelling it.
 #
 # What is not here, on purpose: the .NET SDK is global.json's, and setup-dotnet
 # and the SDK's own resolver both read it; ClangSharp is
@@ -19,8 +19,9 @@ min_version = { soft = "2026.10.0" }
 lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "windows-x64"]
 
 [tools]
-# The secret scan every commit runs, at the version secrets.yml runs in CI.
-"aqua:trufflesecurity/trufflehog" = "3.99.0"
+# The secret scan every commit runs, at the version the org's secrets.yml
+# (security.yml) runs in CI: its default, so the two move together.
+"aqua:trufflesecurity/trufflehog" = "3.100.1"
 # A zipapp, so it needs an interpreter; mise's prebuilt one, which
 # scripts/generate.sh's python3 is too. Not published for Windows as a
 # binary; there it is `pip install pre-commit`.
