@@ -13,18 +13,23 @@
 # While no release is pinned (every digest null), there is no engine CI can
 # fetch — the engine's source is private — so everything past the formatting
 # is skipped with a notice. Locally, RIPPLE_ENGINE_TREE builds one.
+#
+# The format, pin, interop, test and example steps run tool/check.sh, the
+# definition of green the hooks use; the package jobs run tool/check-*.sh.
 
 name: Check
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -33,10 +38,12 @@ env:
 
 jobs:
   format:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           # The SDK is global.json's; 8.0 is the runtime the tests and the
@@ -46,15 +53,17 @@ jobs:
       # Whitespace and the style the analyzers enforce, checked, never applied.
       # The test project's engine is fetched only on build, so none is needed.
       - name: dotnet format
-        run: dotnet format RippleFx.sln --verify-no-changes --exclude src/RippleFx.Engine/Interop/
+        run: bash tool/check.sh format
 
   pin:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     outputs:
       pinned: ${{ steps.pin.outputs.pinned }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - id: pin
         name: Is a release pinned?
         run: |
@@ -66,7 +75,7 @@ jobs:
           fi
       - name: The pin is a signed release
         if: steps.pin.outputs.pinned == 'true'
-        run: bash tool/pin-engine.sh --verify
+        run: bash tool/check.sh pin
       - uses: actions/setup-dotnet@v6
         if: steps.pin.outputs.pinned == 'true'
         with:
@@ -78,10 +87,7 @@ jobs:
       # release's header, must be what is committed.
       - name: The interop is the header's
         if: steps.pin.outputs.pinned == 'true'
-        run: |
-          bash tool/generate.sh
-          git diff --exit-code -- src/RippleFx.Engine/Interop tests/RippleFx.Engine.Tests/layout.json \
-            || { echo "::error::Native.g.cs or layout.json is not what tool/generate.sh makes of the pinned header"; exit 1; }
+        run: bash tool/check.sh interop
 
   test:
     needs: pin
@@ -89,12 +95,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest, windows-11-arm]
+        os: [ubuntu-26.04, ubuntu-24.04-arm, macos-26, windows-2025-vs2026, windows-11-arm]
         variant: [python, no-python]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           # The SDK is global.json's; 8.0 is the runtime the tests and the
@@ -105,24 +113,26 @@ jobs:
         with:
           path: out/engine/downloads
           key: engine-${{ runner.os }}-${{ runner.arch }}-${{ matrix.variant }}-${{ hashFiles('engine.json') }}
-      - name: Build both frameworks
-        run: dotnet build src/RippleFx.Engine -c Release
-      - name: Test
-        run: dotnet test tests/RippleFx.Engine.Tests -c Release -p:RippleVariant=${{ matrix.variant }}
+      - name: Build both frameworks and test
+        shell: bash
+        run: bash tool/check.sh test "$VARIANT"
+        env:
+          VARIANT: ${{ matrix.variant }}
       - name: The example plays a fixture
         shell: bash
-        run: |
-          printf '1\n%.0s' $(seq 50) | dotnet run --project examples/ConsolePlayer -c Release -p:RippleVariant=${{ matrix.variant }} \
-            -- out/engine/conformance/fixtures/the-choir/bundle | tee played.txt
-          grep -q "The end" played.txt
+        run: bash tool/check.sh example "$VARIANT"
+        env:
+          VARIANT: ${{ matrix.variant }}
 
   packages:
     needs: pin
     if: needs.pin.outputs.pinned == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           # The SDK is global.json's; 8.0 is the runtime the tests and the
@@ -162,7 +172,7 @@ jobs:
   ios:
     needs: pin
     if: needs.pin.outputs.pinned == 'true'
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -170,6 +180,8 @@ jobs:
         variant: [python, no-python]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       # .NET for iOS needs the Xcode its workload was built against, and a
       # hosted runner is often a release behind. When it is, this leg skips
       # with a notice rather than fails — the same shape as the pin job when no
@@ -206,11 +218,15 @@ jobs:
           key: engine-ios-${{ matrix.variant }}-${{ hashFiles('engine.json') }}
       - name: Stage and pack
         if: steps.xcode.outputs.ready == 'true'
+        env:
+          VARIANT: ${{ matrix.variant }}
         run: |
-          dotnet run --project tool/Engine -c Release -- stage --variant "${{ matrix.variant }}" --out "out/stage/${{ matrix.variant }}"
-          dotnet pack packaging/RippleFx.Engine.Native -c Release -p:RippleVariant="${{ matrix.variant }}" -o out/packages
+          dotnet run --project tool/Engine -c Release -- stage --variant "$VARIANT" --out "out/stage/$VARIANT"
+          dotnet pack packaging/RippleFx.Engine.Native -c Release -p:RippleVariant="$VARIANT" -o out/packages
           dotnet pack src/RippleFx.Engine -c Release -o out/packages
           dotnet run --project tool/Engine -c Release -- fetch --rid osx-arm64 --conformance
       - name: An iOS app, device and simulator, from a local feed
         if: steps.xcode.outputs.ready == 'true'
-        run: bash tool/check-ios.sh out/packages out/engine/conformance/fixtures/the-choir/bundle "${{ matrix.variant }}"
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: bash tool/check-ios.sh out/packages out/engine/conformance/fixtures/the-choir/bundle "$VARIANT"

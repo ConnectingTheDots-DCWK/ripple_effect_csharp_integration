@@ -19,7 +19,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -27,14 +31,16 @@ env:
 
 jobs:
   preflight:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
+          # The tags are read: a version already tagged is refused.
           fetch-depth: 0
+          persist-credentials: false
       - name: On main
         run: |
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::a release is cut from main, not $GITHUB_REF"; exit 1; }
@@ -50,7 +56,7 @@ jobs:
           [ -s notes.md ] || { echo "::error::CHANGELOG.md has no ## $version section"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: The pin is a signed release
-        run: bash tool/pin-engine.sh --verify
+        run: bash tool/check.sh pin
       - uses: actions/upload-artifact@v7
         with:
           name: notes
@@ -61,12 +67,14 @@ jobs:
     needs: preflight
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-26.04, macos-26, windows-2025-vs2026]
         variant: [python, no-python]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           # The SDK is global.json's; 8.0 is the runtime the tests and the
@@ -74,7 +82,10 @@ jobs:
           global-json-file: global.json
           dotnet-version: 8.0.x
       - name: Test
-        run: dotnet test tests/RippleFx.Engine.Tests -c Release -p:RippleVariant=${{ matrix.variant }}
+        shell: bash
+        run: bash tool/check.sh test "$VARIANT"
+        env:
+          VARIANT: ${{ matrix.variant }}
       - name: Refuses an unverified engine
         shell: bash
         run: |
@@ -84,10 +95,12 @@ jobs:
 
   pack:
     needs: preflight
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           # The SDK is global.json's; 8.0 is the runtime the tests and the
@@ -120,13 +133,15 @@ jobs:
 
   release:
     needs: [preflight, test, pack]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
+      # Pushes the tag and creates the release; the OIDC token is NuGet/login's.
       contents: write
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      # Keeps its credentials: this job pushes the tag.
+      - uses: actions/checkout@v7 # zizmor: ignore[artipacked]
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
@@ -139,7 +154,7 @@ jobs:
           path: packages
       - name: nuget.org, by trusted publishing
         id: login
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: Wilielmus
       # The engines first: a consumer who sees RippleFx.Engine can install an engine beside it.
