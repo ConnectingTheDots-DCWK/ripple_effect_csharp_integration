@@ -4,8 +4,8 @@
 # .NET's layout to. Both are committed; CI runs this and fails on a diff, so
 # the bindings cannot drift from the header they bind.
 #
-#   scripts/generate.sh            from the pinned release's header
-#   scripts/generate.sh <header>   from another one (a RIPPLE_ENGINE_TREE's)
+#   tool/generate.sh            from the pinned release's header
+#   tool/generate.sh <header>   from another one (a RIPPLE_ENGINE_TREE's)
 #
 # Needs the .NET SDK (the generator is a local tool: .config/dotnet-tools.json),
 # clang, for its builtin headers and its record layouts, and python3.
@@ -38,7 +38,7 @@ dotnet tool run ClangSharpPInvokeGenerator \
   --output "$out" \
   --language c --std c11 \
   --resource-directory "$resources" \
-  --header-file scripts/generated-header.txt \
+  --header-file tool/generated-header.txt \
   --config codegen=compatible types=unix file=single \
   --generate helper-types macro-bindings funcs-with-body=false \
   --with-type RIPPLE_CHOICE_NONE=uint \

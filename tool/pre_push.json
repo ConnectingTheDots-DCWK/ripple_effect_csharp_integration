@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "name": "the pin is a signed release",
+      "paths": ["engine.json", "engine-signing.pub", "tool/pin-engine.sh"],
+      "run": ["bash", "tool/check.sh", "pin"]
+    },
+    {
+      "name": "dotnet format with the analyzers",
+      "paths": ["**/*.cs", "**/*.csproj", "*.props", "*.targets", "build/**", ".editorconfig", "global.json", "RippleFx.sln"],
+      "run": ["bash", "tool/check.sh", "format"]
+    },
+    {
+      "name": "build and the suite in both variants",
+      "paths": [
+        "src/**", "tests/**", "build/**", "tool/Engine/**", "packaging/**",
+        "*.props", "*.targets", "global.json", "engine.json", "tool/check.sh"
+      ],
+      "run": ["bash", "tool/check.sh", "test"]
+    }
+  ]
+}

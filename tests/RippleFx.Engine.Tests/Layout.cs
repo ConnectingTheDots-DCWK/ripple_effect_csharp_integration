@@ -1,6 +1,6 @@
 // Every struct of the engine's header, as .NET lays out the generated
 // declaration on this machine, held to how clang laid out the header itself
-// (layout.json, written by scripts/generate.sh): the size, and each field's
+// (layout.json, written by tool/generate.sh): the size, and each field's
 // offset. A generator that got a union, a bool or a padding rule wrong would
 // pass every type check and corrupt every call; this is where it shows.
 
